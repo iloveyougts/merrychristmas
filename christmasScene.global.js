@@ -632,11 +632,11 @@ window.createParticleTree = function createParticleTree(THREE, opts = {}) {
       U.uScale.value = vv.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     }
 
-    scatterVal += (target - scatterVal) * Math.min(1, dt * 3.8);
+    scatterVal += (target - scatterVal) * Math.min(1, dt * 6.5);
     if (Math.abs(target - scatterVal) < 0.002) scatterVal = target;
     U.uScatter.value = scatterVal;
     const ease = scatterVal * scatterVal * (3 - 2 * scatterVal);
-    const lerpRate = Math.min(1, dt * 3.0);
+    const lerpRate = Math.min(1, dt * 8.5);
     foliageMat.depthWrite = scatterVal < 0.05;
 
     // 彩色金属球更新

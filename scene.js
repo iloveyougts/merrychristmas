@@ -621,7 +621,7 @@
     snowfall.update(t);
     tree.update(t, renderer, camera);
 
-    scatterProgress += ((isScattered ? 1 : 0) - scatterProgress) * 0.045;
+    scatterProgress += ((isScattered ? 1 : 0) - scatterProgress) * 0.14;
     invOrbitQuat.copy(photoOrbitGroup.quaternion).invert();
 
     photoFrames.forEach((pf, idx) => {
