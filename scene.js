@@ -43,6 +43,7 @@
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
+  renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
 
   // Procedural Environment Map for metallic golden bells & gift boxes
@@ -387,26 +388,38 @@
   let isDragging = false;
   let dragMoved = false;
   let prevPointer = { x: 0, y: 0 };
+  let lastDragDx = 0;
+  let pinchStartDist = 0;
+  let pinchStartCamZ = 23;
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" && !e.isPrimary) return;
     isDragging = true;
     dragMoved = false;
+    lastDragDx = 0;
     prevPointer = { x: e.clientX, y: e.clientY };
   });
 
   window.addEventListener("pointermove", (e) => {
     if (!isDragging) return;
+    if (e.pointerType === "touch" && !e.isPrimary) return;
     const dx = e.clientX - prevPointer.x;
     const dy = e.clientY - prevPointer.y;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
-    targetRotY += dx * 0.0065;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) dragMoved = true;
+    const sens = e.pointerType === "touch" || window.innerWidth < 800 ? 0.014 : 0.0075;
+    targetRotY += dx * sens;
+    lastDragDx = dx * sens;
+    handPauseUntil = performance.now() + 2000;
     prevPointer = { x: e.clientX, y: e.clientY };
   });
 
-  window.addEventListener("pointerup", (e) => {
+  function endPointerDrag(e) {
     if (!isDragging) return;
     isDragging = false;
-    if (!dragMoved) {
+    if (Math.abs(lastDragDx) > 0.008) {
+      handRotVel = Math.max(-0.14, Math.min(0.14, lastDragDx * 0.75));
+    }
+    if (!dragMoved && e && typeof e.clientX === "number") {
       pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
@@ -419,7 +432,43 @@
         closePhoto();
       }
     }
+  }
+
+  window.addEventListener("pointerup", endPointerDrag);
+  window.addEventListener("pointercancel", () => {
+    isDragging = false;
   });
+
+  // 手机双指捏合缩放
+  renderer.domElement.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchStartCamZ = targetCamZ;
+      }
+    },
+    { passive: true }
+  );
+  renderer.domElement.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const ratio = pinchStartDist / Math.max(20, dist);
+        targetCamZ = Math.max(11, Math.min(30, pinchStartCamZ * ratio));
+      }
+    },
+    { passive: false }
+  );
 
   renderer.domElement.addEventListener(
     "wheel",

@@ -9,7 +9,9 @@
 
   let active = false;
   let hands = null;
-  let camera = null;
+  let rafId = 0;
+  let stream = null;
+  let sendingFrame = false;
   let prevPalm = null;
   let lastPinchTime = 0;
   let wasPinching = false;
@@ -239,8 +241,16 @@
   }
 
   async function startCamera() {
-    if (!window.Hands || !window.Camera) {
-      gestureBadge.textContent = "手势库加载中或离线，请使用鼠标/触控";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraPip.classList.remove("hidden");
+      gestureBadge.textContent = window.isSecureContext
+        ? "当前浏览器不支持摄像头"
+        : "手机端需通过 HTTPS 网址打开才能使用手势";
+      return;
+    }
+
+    if (!window.Hands) {
+      gestureBadge.textContent = "手势库加载中或离线，请使用触控滑动";
       cameraPip.classList.remove("hidden");
       return;
     }
@@ -252,40 +262,66 @@
       cameraPip.classList.remove("hidden");
       gestureBadge.textContent = "正在启动摄像头...";
 
+      const isMobile = window.innerWidth < 800 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
       if (!hands) {
         hands = new window.Hands({
           locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
         });
         hands.setOptions({
           maxNumHands: 1,
-          modelComplexity: 1,
-          minDetectionConfidence: 0.65,
-          minTrackingConfidence: 0.6
+          modelComplexity: isMobile ? 0 : 1,
+          minDetectionConfidence: isMobile ? 0.55 : 0.65,
+          minTrackingConfidence: isMobile ? 0.5 : 0.6
         });
         hands.onResults(onResults);
       }
 
-      camera = new window.Camera(videoEl, {
-        onFrame: async () => {
-          if (active && hands) {
-            await hands.send({ image: videoEl });
-          }
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 320 },
+          height: { ideal: 240 }
         },
-        width: 320,
-        height: 240
+        audio: false
       });
-      await camera.start();
+
+      videoEl.setAttribute("playsinline", "");
+      videoEl.muted = true;
+      videoEl.srcObject = stream;
+      await videoEl.play();
+
       gestureBadge.textContent = "手势识别已就绪";
+
+      const processFrame = async () => {
+        if (!active) return;
+        if (videoEl.readyState >= 2 && !sendingFrame && hands) {
+          sendingFrame = true;
+          try {
+            await hands.send({ image: videoEl });
+          } catch (e) {}
+          sendingFrame = false;
+        }
+        rafId = requestAnimationFrame(processFrame);
+      };
+      rafId = requestAnimationFrame(processFrame);
     } catch (err) {
       active = false;
       btnCamera.classList.remove("cam-active");
       camLabel.textContent = "手势操控";
-      gestureBadge.textContent = "无法访问摄像头，已切换鼠标操控";
+      gestureBadge.textContent = window.isSecureContext
+        ? "摄像头权限被拒绝，请改用触控滑动"
+        : "手机端需用 HTTPS 网址才能开启摄像头";
     }
   }
 
   function stopCamera() {
     active = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    sendingFrame = false;
     prevPalm = null;
     wasPinching = false;
     openHoldFrames = 0;
@@ -294,11 +330,9 @@
     if (window.ChristmasScene && window.ChristmasScene.clearHover) {
       window.ChristmasScene.clearHover();
     }
-    if (camera) {
-      try {
-        camera.stop();
-      } catch (e) {}
-      camera = null;
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
     }
     if (videoEl.srcObject) {
       videoEl.srcObject.getTracks().forEach((t) => t.stop());
