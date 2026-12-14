@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aurora Noël · Merry Christmas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left Romantic Title & 100-Day Badge -->
+  <header class="hero-header">
+    <div class="eyebrow">
+      <span class="sparkle-dot"></span>
+      <span>2026.12.25</span>
+    </div>
+    <h1 class="main-title">Merry Christmas</h1>
+    <p class="sub-dedication">
+      <span class="heart-icon">♥</span>
+      <span>致小芷萱 · 圣诞快乐！</span>
+    </p>
+  </header>
+
+  <!-- Top-Right Mode & Camera Controls -->
+  <div class="top-controls">
+    <button id="btn-mode" class="glass-btn active-glow" title="切换圣诞树 / 星空散开">
+      <span class="btn-icon" id="mode-icon">✨</span>
+      <span class="btn-label" id="mode-label">星空散开</span>
+    </button>
+    <button id="btn-camera" class="glass-btn" title="开启摄像头手势操控">
+      <span class="btn-icon">🖐️</span>
+      <span class="btn-label" id="cam-label">手势操控</span>
+    </button>
+    <button id="btn-auto-rotate" class="glass-btn is-on" title="自动旋转">
+      <span class="btn-icon">🔄</span>
+      <span class="btn-label">自动环绕</span>
+    </button>
+  </div>
+
+  <!-- Focused Photo Caption Bar (visible when a photo is zoomed in) -->
+  <div id="photo-focus-bar" class="photo-focus-bar hidden">
+    <button id="btn-prev-photo" class="focus-nav-btn" aria-label="上一张">‹</button>
+    <div class="focus-info">
+      <span id="focus-counter" class="focus-counter">1 / 7</span>
+      <span id="focus-caption" class="focus-caption">在一起 100 天 · 2026.09.05</span>
+    </div>
+    <button id="btn-next-photo" class="focus-nav-btn" aria-label="下一张">›</button>
+    <button id="btn-close-photo" class="focus-close-btn" aria-label="返回">✕</button>
+  </div>
+
+  <!-- Bottom-Left Christmas Music Player -->
+  <div class="music-player glass-panel">
+    <button id="btn-play-music" class="music-play-btn" title="播放 / 暂停圣诞歌曲">
+      <span id="play-icon">▶</span>
+    </button>
+    <div class="music-meta">
+      <div class="music-title-row">
+        <span class="music-note">♪</span>
+        <span id="song-title" class="song-title">We Wish You a Merry Christmas</span>
+      </div>
+      <div class="music-bars" id="music-bars">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+    <button id="btn-next-song" class="music-next-btn" title="切换下一首圣诞歌曲">⏭</button>
+  </div>
+
+  <!-- Bottom-Center Quick Photo Strip & Hint -->
+  <div class="bottom-dock">
+    <div id="photo-strip" class="photo-strip glass-panel"></div>
+    <div class="gesture-hint" id="gesture-hint">
+      拖拽旋转 · 滚轮缩放 · 点击照片放大 · 手势：五指张开爆开 / 五指合拢聚回 / 拇指食指张开看照片 / 拇指食指合拢关照片
+    </div>
+  </div>
+
+  <!-- Bottom-Right Webcam Hand-Tracking PIP -->
+  <div id="camera-pip" class="camera-pip glass-panel hidden">
+    <video id="webcam-video" playsinline muted></video>
+    <canvas id="hand-overlay"></canvas>
+    <div id="gesture-badge" class="gesture-badge">等待识别手势...</div>
+  </div>
+
+  <!-- Photo Data (Zero-CORS base64 + file fallback) -->
+  <script src="photos-data.js"></script>
+
+  <!-- Three.js r158 UMD (works directly on file:// & http://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script src="christmasScene.global.js"></script>
+
+  <!-- MediaPipe Hands (for optional webcam hand gesture control) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+  <!-- App Modules -->
+  <script src="music.js"></script>
+  <script src="scene.js"></script>
+  <script src="gestures.js"></script>
+</body>
+</html>
