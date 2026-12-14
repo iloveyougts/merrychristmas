@@ -273,31 +273,34 @@
       cameraPip.classList.remove("hidden");
       gestureBadge.textContent = "正在启动摄像头...";
 
-      const isMobile = window.innerWidth < 800 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
       if (!hands) {
         hands = new window.Hands({
           locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
         });
         hands.setOptions({
           maxNumHands: 1,
-          modelComplexity: isMobile ? 0 : 1,
-          minDetectionConfidence: isMobile ? 0.55 : 0.65,
-          minTrackingConfidence: isMobile ? 0.5 : 0.6
+          modelComplexity: 1,
+          minDetectionConfidence: 0.55,
+          minTrackingConfidence: 0.5
         });
         hands.onResults(onResults);
       }
 
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "user",
-          width: { ideal: 320 },
-          height: { ideal: 240 }
-        },
-        audio: false
-      });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+      } catch (e1) {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
+      }
 
       videoEl.setAttribute("playsinline", "");
+      videoEl.setAttribute("webkit-playsinline", "");
+      videoEl.autoplay = true;
       videoEl.muted = true;
       videoEl.srcObject = stream;
       await videoEl.play();
@@ -306,7 +309,13 @@
 
       const processFrame = async () => {
         if (!active) return;
-        if (videoEl.readyState >= 2 && !sendingFrame && hands) {
+        if (
+          videoEl.readyState >= 2 &&
+          videoEl.videoWidth > 0 &&
+          videoEl.videoHeight > 0 &&
+          !sendingFrame &&
+          hands
+        ) {
           sendingFrame = true;
           try {
             await hands.send({ image: videoEl });
@@ -320,9 +329,10 @@
       active = false;
       btnCamera.classList.remove("cam-active");
       camLabel.textContent = "手势操控";
+      const reason = err && (err.name || err.message) ? ` (${err.name || err.message})` : "";
       gestureBadge.textContent = window.isSecureContext
-        ? "摄像头权限被拒绝，请改用触控滑动"
-        : "手机端需用 HTTPS 网址才能开启摄像头";
+        ? `摄像头启动失败${reason}，请改用触控滑动`
+        : "手机端需通过 HTTPS 网址打开才能开启摄像头";
     }
   }
 
