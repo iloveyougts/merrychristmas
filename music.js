@@ -206,8 +206,14 @@
       currentEnergy = Math.min(1, currentEnergy + 0.35);
     }
 
-    stepIdx = (stepIdx + 1) % song.notes.length;
-    timerId = setTimeout(scheduleNext, durSec * 1000);
+    stepIdx++;
+    if (stepIdx >= song.notes.length) {
+      timerId = setTimeout(() => {
+        if (playing) next();
+      }, durSec * 1000);
+    } else {
+      timerId = setTimeout(scheduleNext, durSec * 1000);
+    }
   }
 
   function updateUI() {
@@ -219,8 +225,11 @@
   function ensureAudioEl() {
     if (!audioEl) {
       audioEl = new Audio("christmas-night.mp3");
-      audioEl.loop = true;
+      audioEl.loop = false;
       audioEl.volume = 0.65;
+      audioEl.addEventListener("ended", () => {
+        if (playing) next();
+      });
       audioEl.addEventListener("error", () => {
         useMp3 = false;
         if (playing) {
@@ -238,7 +247,14 @@
     autoStarted = true;
     if (useMp3) {
       ensureAudioEl();
-      audioEl.play().catch(() => {
+      audioEl.play().catch((err) => {
+        if (err && err.name === "NotAllowedError") {
+          // 浏览器拦截无交互自动播放时，保持待机状态等待首次点击/触摸
+          playing = false;
+          autoStarted = false;
+          updateUI();
+          return;
+        }
         useMp3 = false;
         ensureContext();
         scheduleNext();
@@ -285,6 +301,7 @@
       if (timerId) clearTimeout(timerId);
       if (useMp3) {
         ensureAudioEl();
+        audioEl.currentTime = 0;
         audioEl.play().catch(() => {});
       } else {
         ensureContext();
@@ -317,10 +334,13 @@
     next();
   });
 
-  // Gentle auto-start on first user interaction anywhere
+  // 尝试自动播放；若被浏览器静音策略拦截，则在首次触摸/点击/按键时立刻自动播放
   window.addEventListener("pointerdown", () => startIfIdle(), { once: true });
+  window.addEventListener("touchstart", () => startIfIdle(), { once: true });
+  window.addEventListener("keydown", () => startIfIdle(), { once: true });
 
   updateUI();
+  start();
 
   window.ChristmasMusic = {
     start,

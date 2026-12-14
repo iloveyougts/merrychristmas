@@ -137,9 +137,9 @@
     let dx = 0;
     if (prevPalm) {
       dx = (palm.x - prevPalm.x) * -4.8;
-      if (Math.abs(dx) > 0.022) {
-        // 撇手后 900ms 内禁止触发炸开，防止甩手停下时误触
-        swipeCooldownUntil = now + 900;
+      if (Math.abs(dx) > 0.05) {
+        // 仅在快速撇手后短暂冷却 260ms，防止甩手误触同时保证张手秒开
+        swipeCooldownUntil = now + 260;
         openHoldFrames = 0;
       }
       // 左右撇手带动圣诞树/照片左/右旋转（单指移动时也可微调照片位置）
@@ -206,13 +206,13 @@
       wasPinching = false;
       fingerCursor.style.display = "none";
       window.ChristmasScene.clearHover();
-      // 必须不在刚撇完手的冷却期内，且手掌静止稳定保持 ~12 帧才触发炸开
-      if (now > swipeCooldownUntil && Math.abs(dx) < 0.025) {
+      // 不在快速撇手冷却期内，且保持张手 3 帧（约 0.1 秒）立即爆开
+      if (now > swipeCooldownUntil && Math.abs(dx) < 0.06) {
         openHoldFrames++;
       } else {
         openHoldFrames = 0;
       }
-      if (openHoldFrames >= 12) {
+      if (openHoldFrames >= 3) {
         gestureBadge.textContent = "🖐️ 五指张开 · 圣诞树爆开";
         if (window.ChristmasScene.hasFocusedPhoto()) {
           window.ChristmasScene.closePhoto();

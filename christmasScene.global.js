@@ -632,7 +632,7 @@ window.createParticleTree = function createParticleTree(THREE, opts = {}) {
       U.uScale.value = vv.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     }
 
-    scatterVal += (target - scatterVal) * Math.min(1, dt * 2.4);
+    scatterVal += (target - scatterVal) * Math.min(1, dt * 3.8);
     if (Math.abs(target - scatterVal) < 0.002) scatterVal = target;
     U.uScatter.value = scatterVal;
     const ease = scatterVal * scatterVal * (3 - 2 * scatterVal);
