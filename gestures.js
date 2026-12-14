@@ -17,6 +17,8 @@
   let wasPinching = false;
   let openHoldFrames = 0;
   let closeHoldFrames = 0;
+  let thumbOpenFrames = 0;
+  let swipeCooldownUntil = 0;
   let lastSwipeSwitch = 0;
 
   // 屏幕上显示的手指选照片光标
@@ -76,7 +78,8 @@
     const middleExt = dist2D(wrist, lm[12]) > dist2D(wrist, lm[10]) * 1.15;
     const ringExt = dist2D(wrist, lm[16]) > dist2D(wrist, lm[14]) * 1.15;
     const pinkyExt = dist2D(wrist, lm[20]) > dist2D(wrist, lm[18]) * 1.15;
-    const thumbExt = dist2D(lm[4], lm[17]) > dist2D(lm[2], lm[17]) * 1.12;
+    const thumbExt = dist2D(lm[4], lm[17]) > dist2D(lm[2], lm[17]) * 1.15;
+    const thumbSpread = dist2D(lm[4], lm[5]) / palmSize;
 
     const otherExtCount = (middleExt ? 1 : 0) + (ringExt ? 1 : 0) + (pinkyExt ? 1 : 0);
     const allExtCount = (indexExt ? 1 : 0) + otherExtCount;
@@ -86,17 +89,17 @@
     if (allExtCount >= 4 && thumbExt) {
       return "five_open";
     }
-    // 2. 拇指和食指张开（其余三指收起）-> 照片开
-    if (indexExt && thumbExt && otherExtCount <= 1 && pinchDist >= 0.45) {
+    // 2. 拇指和食指大张（L形，拇指明显外展且指尖距离大）-> 照片开
+    if (indexExt && thumbExt && otherExtCount === 0 && thumbSpread >= 0.55 && pinchDist >= 0.72) {
       return "thumb_index_open";
     }
-    // 3. 单伸食指（指照片选图）
-    if (indexExt && !thumbExt && otherExtCount === 0) {
-      return "point";
-    }
-    // 4. 拇指和食指合拢（捏合）-> 照片关
-    if (pinchDist < 0.36 && (otherExtCount >= 1 || window.ChristmasScene.hasFocusedPhoto())) {
+    // 3. 拇指和食指合拢（捏合）-> 照片关
+    if (pinchDist < 0.34 && (otherExtCount >= 1 || window.ChristmasScene.hasFocusedPhoto())) {
       return "thumb_index_close";
+    }
+    // 4. 单伸食指（指照片选图，不会触发开照片）
+    if (indexExt && otherExtCount === 0) {
+      return "point";
     }
     // 5. 五指合拢（握拳）-> 圣诞树合拢
     if (allExtCount === 0 && !thumbExt) {
@@ -119,6 +122,7 @@
       wasPinching = false;
       openHoldFrames = 0;
       closeHoldFrames = 0;
+      thumbOpenFrames = 0;
       fingerCursor.style.display = "none";
       window.ChristmasScene.clearHover();
       gestureBadge.textContent = "请将手放入画面中";
@@ -133,6 +137,11 @@
     let dx = 0;
     if (prevPalm) {
       dx = (palm.x - prevPalm.x) * -4.8;
+      if (Math.abs(dx) > 0.022) {
+        // 撇手后 900ms 内禁止触发炸开，防止甩手停下时误触
+        swipeCooldownUntil = now + 900;
+        openHoldFrames = 0;
+      }
       // 左右撇手带动圣诞树/照片左/右旋转（单指移动时也可微调照片位置）
       if (Math.abs(dx) > 0.0025) {
         if (window.ChristmasScene.hasFocusedPhoto() && Math.abs(dx) > 0.16 && now - lastSwipeSwitch > 650) {
@@ -148,6 +157,7 @@
 
     if (gesture !== "five_open") openHoldFrames = 0;
     if (gesture !== "five_close") closeHoldFrames = 0;
+    if (gesture !== "thumb_index_open") thumbOpenFrames = 0;
 
     if (gesture === "point") {
       wasPinching = false;
@@ -175,14 +185,15 @@
       fingerCursor.style.top = `${tipY * window.innerHeight}px`;
       window.ChristmasScene.pickPhotoAtScreen(tipX, tipY);
 
-      gestureBadge.textContent = "👆 拇指食指张开 · 照片开";
-      if (!wasPinching && now - lastPinchTime > 650) {
+      thumbOpenFrames++;
+      gestureBadge.textContent = "👆 拇指食指大张 · 照片开";
+      if (thumbOpenFrames >= 3 && !wasPinching && now - lastPinchTime > 650) {
         if (!window.ChristmasScene.hasFocusedPhoto()) {
           window.ChristmasScene.focusNearestPhoto();
         }
         lastPinchTime = now;
+        wasPinching = true;
       }
-      wasPinching = true;
     } else if (gesture === "thumb_index_close") {
       wasPinching = false;
       fingerCursor.style.display = "none";
@@ -195,13 +206,13 @@
       wasPinching = false;
       fingerCursor.style.display = "none";
       window.ChristmasScene.clearHover();
-      // 只有手掌稳稳张开（非快速左右撇动）并保持几帧才触发炸开
-      if (Math.abs(dx) < 0.04) {
+      // 必须不在刚撇完手的冷却期内，且手掌静止稳定保持 ~12 帧才触发炸开
+      if (now > swipeCooldownUntil && Math.abs(dx) < 0.025) {
         openHoldFrames++;
       } else {
         openHoldFrames = 0;
       }
-      if (openHoldFrames >= 5) {
+      if (openHoldFrames >= 12) {
         gestureBadge.textContent = "🖐️ 五指张开 · 圣诞树爆开";
         if (window.ChristmasScene.hasFocusedPhoto()) {
           window.ChristmasScene.closePhoto();
@@ -210,7 +221,7 @@
           window.ChristmasScene.setScattered(true);
         }
       } else {
-        gestureBadge.textContent = dx < -0.02 ? "👈 向左撇 · 树向左转" : dx > 0.02 ? "👉 向右撇 · 树向右转" : "🖐️ 保持张手以爆开...";
+        gestureBadge.textContent = dx < -0.02 ? "👈 向左撇 · 树向左转" : dx > 0.02 ? "👉 向右撇 · 树向右转" : "🖐️ 稳住张手以爆开...";
       }
     } else if (gesture === "five_close") {
       wasPinching = false;
@@ -326,6 +337,7 @@
     wasPinching = false;
     openHoldFrames = 0;
     closeHoldFrames = 0;
+    thumbOpenFrames = 0;
     fingerCursor.style.display = "none";
     if (window.ChristmasScene && window.ChristmasScene.clearHover) {
       window.ChristmasScene.clearHover();
